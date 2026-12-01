@@ -121,7 +121,9 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 .pixel-heart.q1::after, .pixel-heart.q2::after, .pixel-heart.q3::after { background: #fff; opacity: .75; }
 #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90%; }
 #toast.show { opacity: .92; }
-</style></head>
+</style><script src="english.js" defer></script>
+<style>html[lang="en"] .tabs { flex-wrap: wrap; } html[lang="en"] .tabs button { padding-inline: 8px; } html[lang="en"] .item .label { overflow-wrap: anywhere; }</style>
+</head>
 <body>
 <h1>CrossPet 设置</h1>
 <div class="sub" id="version"></div>
@@ -198,6 +200,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 <div class="card" data-tab="ai" id="integrateCard">
   <div class="item"><div class="label">AI 开始工作时自动出现<small>接入的 AI 开始干活时，桌宠没开着就自己打开；从菜单退出后，要等重新打开 AI 或重启电脑才会再自己出现</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="aiAutostart"><span></span></label></div></div>
+  <div class="item hidden" data-only="useVPetStatus"><div class="label">Use VPet-Agent activity<small>Shows status from your running VPet-Agent pets, including their SSH sessions, when CrossPet has no recent hook activity.</small></div>
+    <div class="ctl"><label class="switch"><input type="checkbox" data-key="useVPetStatus" aria-label="Use VPet-Agent activity"><span></span></label></div></div>
   <div id="integrations"></div>
 </div>
 

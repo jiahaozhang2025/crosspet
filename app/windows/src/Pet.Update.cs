@@ -72,14 +72,14 @@ namespace CrossPet
                 else
                 {
                     lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} " + (tag == null ? "没拿到版本号" : $"已是最新（当前 {Store.Version}，发布页最新正式版 {tag}）");
-                    if (manual) MessageBox.Show(tag == null ? "暂时连不上 GitHub，稍后再试。" : $"已经是最新版本（{Store.Version}）。", "CrossPet");
+                    if (manual) English.Show(tag == null ? "暂时连不上 GitHub，稍后再试。" : $"已经是最新版本（{Store.Version}）。", "CrossPet");
                 }
             }
             catch (Exception e)
             {
                 Store.Log("检查更新失败: " + e.Message);
                 lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} 失败：{e.Message}";
-                if (manual) MessageBox.Show("检查更新失败：" + e.Message, "CrossPet");
+                if (manual) English.Show("检查更新失败：" + e.Message, "CrossPet");
             }
         }
         /// <summary>
@@ -89,7 +89,7 @@ namespace CrossPet
         async Task SelfUpdate()
         {
             if (updating || !(latestRelease is var (tag, page)) || updateZip == null) return;
-            if (MessageBox.Show($"更新到 {tag}？\n\n会自动下载（约 20 MB）、安装并重新打开，设置、角色和 AI 接入都保留。",
+            if (English.Show($"更新到 {tag}？\n\n会自动下载（约 20 MB）、安装并重新打开，设置、角色和 AI 接入都保留。",
                     "CrossPet 更新", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             updating = true;
             try
@@ -134,7 +134,7 @@ namespace CrossPet
                 updating = false;
                 Store.Log("一键更新失败: " + e);
                 Js("endUpdate()");
-                if (MessageBox.Show("自动更新没成功：" + e.Message + "\n\n要打开下载页手动更新吗？", "CrossPet 更新",
+                if (English.Show("自动更新没成功：" + e.Message + "\n\n要打开下载页手动更新吗？", "CrossPet 更新",
                         MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) Open(page);
             }
         }

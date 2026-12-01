@@ -27,7 +27,7 @@ namespace CrossPet
             menu.Items.Clear();
             Forms.ToolStripMenuItem Item(string text, Action click, bool? check = null)
             {
-                var i = new Forms.ToolStripMenuItem(text);
+                var i = new Forms.ToolStripMenuItem(English.Text(text));
                 if (check.HasValue) i.Checked = check.Value;
                 i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
                 return i;
@@ -54,7 +54,7 @@ namespace CrossPet
             if (others.Count > 0)
             {
                 var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
-                var call = new Forms.ToolStripMenuItem("叫她出来");
+                var call = new Forms.ToolStripMenuItem(English.Text("叫她出来"));
                 foreach (var (id, name) in others)
                 {
                     var cid = id;
@@ -70,7 +70,7 @@ namespace CrossPet
             // 最下面「看图选…」打开角色窗口（卡片墙）
             if (Characters().Count > 1)
             {
-                var switchTo = new Forms.ToolStripMenuItem("换角色");
+                var switchTo = new Forms.ToolStripMenuItem(English.Text("换角色"));
                 foreach (var (id, name) in Characters())
                 {
                     var cid = id;
@@ -88,7 +88,7 @@ namespace CrossPet
                 menu.Items.Add(switchTo);
                 Sep();
             }
-            var layer = new Forms.ToolStripMenuItem("显示层级");
+            var layer = new Forms.ToolStripMenuItem(English.Text("显示层级"));
             foreach (var (mode, title) in new[] { ("always", "始终在最上层"), ("ai", "跟着 AI（用 AI 时才浮在最上层）"), ("normal", "普通窗口（不置顶）") })
             {
                 var m = mode;
@@ -102,7 +102,7 @@ namespace CrossPet
                 menu.Items.Add(Item("开发者控制台…", OpenDev));
                 menu.Items.Add(Item("测试渲染失败并重启…", () =>
                 {
-                    if (MessageBox.Show("这会主动触发渲染失败的恢复流程，桌宠及设置窗口会关闭，然后尝试自动重开。是否继续？",
+                    if (English.Show("这会主动触发渲染失败的恢复流程，桌宠及设置窗口会关闭，然后尝试自动重开。是否继续？",
                         "CrossPet 开发测试", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                         Program.InjectRenderFailure();
                 }));

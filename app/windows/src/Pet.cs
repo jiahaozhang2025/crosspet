@@ -112,6 +112,7 @@ namespace CrossPet
             });
 
             Every(TimeSpan.FromMilliseconds(300), Poll);
+            Every(TimeSpan.FromSeconds(2), ReadVPetStatus);
             Every(TimeSpan.FromSeconds(60), () => { RefreshQuota(); RefreshCodexQuota(CodexWhy.Tick); });
             Every(TimeSpan.FromSeconds(3), WatchClaudeConfig);
             Every(TimeSpan.FromSeconds(5), () => PushRunning());   // 多桌宠：在跑的 AI 程序（开关关着、没在集合时直接返回）
@@ -224,7 +225,7 @@ namespace CrossPet
             catch (Exception e)
             {
                 Store.Log("WebView2 初始化失败: " + e);
-                MessageBox.Show("桌宠画面启动失败：\n" + e.Message + "\n\n日志：" + Path.Combine(Store.Data, "windows.log"), "CrossPet");
+                English.Show("桌宠画面启动失败：\n" + e.Message + "\n\n日志：" + Path.Combine(Store.Data, "windows.log"), "CrossPet");
             }
         }
 

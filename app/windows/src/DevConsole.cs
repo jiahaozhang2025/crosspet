@@ -30,7 +30,7 @@ namespace CrossPet
         {
             this.pet = pet;
             web = new WebView2();
-            window = new Window { Title = "CrossPet 开发者控制台", Width = 1060, Height = 760, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window = new Window { Title = English.Text("CrossPet 开发者控制台"), Width = 1060, Height = 760, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {
@@ -99,7 +99,7 @@ namespace CrossPet
         {
             this.pet = pet;
             web = new WebView2();
-            window = new Window { Title = title, Width = width, Height = WindowSize.FitHeight(height), MinWidth = 420, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window = new Window { Title = English.Text(title), Width = width, Height = WindowSize.FitHeight(height), MinWidth = 420, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {
@@ -149,7 +149,7 @@ namespace CrossPet
         public FeedbackWindow(Pet pet, CoreWebView2Environment env)
         {
             web = new WebView2();
-            window = new Window { Title = "CrossPet 反馈问题", Width = 560, Height = WindowSize.FitHeight(700), Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window = new Window { Title = English.Text("CrossPet 反馈问题"), Width = 560, Height = WindowSize.FitHeight(700), Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {

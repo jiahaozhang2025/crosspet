@@ -358,7 +358,7 @@ namespace CrossPet
             var menu = new Forms.ContextMenuStrip();
             void Add(string text, Action click)
             {
-                var i = new Forms.ToolStripMenuItem(text);
+                var i = new Forms.ToolStripMenuItem(English.Text(text));
                 i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
                 menu.Items.Add(i);
             }
@@ -372,12 +372,12 @@ namespace CrossPet
             {
                 var ch = Character;
                 var worn = Store.Skins != null && Store.Skins.TryGetValue(ch, out var w) ? w as string ?? "" : "";
-                var outfit = new Forms.ToolStripMenuItem("换衣服");
+                var outfit = new Forms.ToolStripMenuItem(English.Text("换衣服"));
                 var baseName = Store.BaseOutfit.TryGetValue(ch, out var bo) && bo != null ? bo : "原版";
                 foreach (var (sid, sname) in new[] { ("", baseName) }.Concat(skins))
                 {
                     var k = sid;
-                    var i = new Forms.ToolStripMenuItem(sname) { Checked = worn == k };
+                    var i = new Forms.ToolStripMenuItem(English.Text(sname)) { Checked = worn == k };
                     i.Click += (_, __) => { try { pet.Wear(ch, k); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
                     outfit.DropDownItems.Add(i);
                 }
