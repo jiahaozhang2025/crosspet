@@ -489,7 +489,9 @@ function setPointerBridge(on) { pointerBridge = !!on }
     swallow(e)
     if (e.button !== 0 || !down) return
     down = null
-    toShell({ pointer: 'click', x: Math.round((e.clientX - fitX) / fit * 10) / 10, y: Math.round((e.clientY - fitY) / fit * 10) / 10 })
+    const key = role === 'main' ? claim?.key : null
+    const client = key?.startsWith(mainCharacter() + '@') ? key.slice(key.indexOf('@') + 1) : null
+    toShell({ pointer: 'click', client, onPet: !e.target.closest?.('#newsCard'), x: Math.round((e.clientX - fitX) / fit * 10) / 10, y: Math.round((e.clientY - fitY) / fit * 10) / 10 })
   }, true)
   for (const t of ['click', 'dblclick', 'auxclick']) addEventListener(t, swallow, true)
   addEventListener('contextmenu', e => { if (!pointerBridge) return; swallow(e); toShell({ pointer: 'menu', shift: e.shiftKey }) }, true)
@@ -1647,9 +1649,25 @@ function rememberedClientChars() {
 let companionsState = null       // decide 上次的 state；pets 里多记一个 id，decide 复制时会带着
 let gathered = [], gatherTimers = []   // 集合来 / 叫出来的角色；存在 localStorage（crosspet-gathered），重启、页面重载后再叫回来（restoreGathered）
 const GATHERED_KEY = 'crosspet-gathered'
+const HIDDEN_COMPANIONS_KEY = 'crosspet-hidden-companions'
+let hiddenCompanions = new Set()
+try {
+  const saved = JSON.parse(localStorage.getItem(HIDDEN_COMPANIONS_KEY))
+  if (Array.isArray(saved)) hiddenCompanions = new Set(saved.filter(id => typeof id === 'string'))
+} catch {}
+function saveHiddenCompanions() {
+  try { localStorage.setItem(HIDDEN_COMPANIONS_KEY, JSON.stringify([...hiddenCompanions])) } catch {}
+}
+function hideCompanion(id) {
+  if (role !== 'main' || !manifest.characters?.[id] || id === mainCharacter()) return
+  hiddenCompanions.add(id)
+  saveHiddenCompanions()
+  setGathered(gathered.filter(ch => ch !== id))
+  updateCompanions()
+}
 // 改 gathered 一律走这里：顺手存下来（只有主桌宠页面存）
 function setGathered(list) {
-  gathered = list
+  gathered = list.filter(id => !hiddenCompanions.has(id))
   if (role === 'main') { try { localStorage.setItem(GATHERED_KEY, JSON.stringify(gathered)) } catch {} }
 }
 let sentCompanions = null        // 上次发出去的列表（JSON）；null = 还没发过，所以页面重载后第一次一定发完整列表
@@ -1762,6 +1780,8 @@ function applyClientState(character, client, s) {
 // 集合！每个角色各叫一只（不含主桌宠正演着的、彩蛋角色），一只接一只登场
 function gather() {
   if (role !== 'main') return false
+  hiddenCompanions.clear()
+  saveHiddenCompanions()
   gatherTimers.forEach(clearTimeout); gatherTimers = []; prepareWaits.clear(); gatherPending = 0
   const main = mainCharacter(), chars = manifest.characters || {}
   const all = Object.keys(chars).sort().filter(id => !chars[id].egg && id !== main)
@@ -1812,6 +1832,11 @@ function callCompanion(id) {
   if (role !== 'main') return false
   const c = (manifest.characters || {})[id]
   if (!c || c.egg || id === mainCharacter() || gathered.includes(id)) return false
+  if (hiddenCompanions.delete(id)) {
+    saveHiddenCompanions()
+    updateCompanions()
+    if (companionsState?.pets.some(p => p.character === id)) return false
+  }
   gatherPending++
   updateCompanions()
   prepareThen([id], () => {
@@ -1898,6 +1923,7 @@ function updateCompanions() {
   if (nowMs < companionsReadyAt) return
   const reactTo = chars[main]?.reactTo
   const covered = new Set(Object.keys(chars).filter(id => StandIn.covers(reactTo, main, id)))
+  for (const id of hiddenCompanions) covered.add(id)
   const prevPets = companionsState?.pets || []
   const characterOf = {}
   if (multiPets.rest === 'open' && runningKeys) {

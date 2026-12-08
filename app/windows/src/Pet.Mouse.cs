@@ -42,12 +42,40 @@ namespace CrossPet
             if (!(m.TryGetValue("pointer", out var pv) && pv is string pointer)) return false;
             CloseNotebook();   // 在她身上按下（拖、点、右键）：小本子先收起（同 macOS 点面板外面）
             // 拖窗口要进系统的移动循环（松手才返回）、菜单要等弹出：都排到网页控件的回调返回之后
+            if (Host.HandleAppClick(pointer, current, m.TryGetValue("onPet", out var onPet) && true.Equals(onPet),
+                () => ActivateDesktopApp(current, m.TryGetValue("client", out var client) ? client as string : null, Js))) return true;
             if (pointer == "drag") ui.BeginInvoke(new Action(Drag));
             // 点的位置是网页坐标（CSS 像素）：网页要知道是不是点在「新功能」卡片的按钮上
             else if (pointer == "click") Js($"handleClick('pat', {Num(Convert.ToDouble(m["x"]))}, {Num(Convert.ToDouble(m["y"]))})");
             // 按住 Shift 右键才出现「开发者控制台」（macOS 版是 ⌥）
             else if (pointer == "menu") { var shift = m.TryGetValue("shift", out var sv) && sv is bool b && b; ui.BeginInvoke(new Action(() => ShowMenu(shift))); }
             return true;
+        }
+
+        readonly HashSet<string> pendingDesktopApps = new HashSet<string>();
+
+        internal async void ActivateDesktopApp(string character, string client, Action<string> notify)
+        {
+            var key = character + "@" + client;
+            if (!pendingDesktopApps.Add(key)) return;
+            try
+            {
+                var candidates = DesktopApps.Candidates(character, client, Store.ReadJson(Store.AppMap), HostCharacter);
+                if (Native.FocusDesktopWindow(candidates)) return;
+                var app = await Task.Run(() => DesktopApps.FindInstalled(candidates));
+                if (app != null)
+                {
+                    if (!Native.FocusDesktopWindow(candidates)) Process.Start(new ProcessStartInfo(app) { UseShellExecute = true });
+                    return;
+                }
+                notify("say('No matching desktop app found.')");
+            }
+            catch (Exception e)
+            {
+                Store.Log($"Double-click {character}: {e.Message}");
+                notify("say('Could not open the desktop app.')");
+            }
+            finally { pendingDesktopApps.Remove(key); }
         }
 
         void Drag()

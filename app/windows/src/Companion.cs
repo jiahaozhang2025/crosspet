@@ -212,6 +212,8 @@ namespace CrossPet
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
                 // 拖窗口要进系统的移动循环（松手才返回）：排到网页控件的回调返回之后
+                if (Host.HandleAppClick(pointer, Character, m.TryGetValue("onPet", out var onPet) && true.Equals(onPet),
+                    () => pet.ActivateDesktopApp(Character, Client, Js))) return;
                 if (pointer == "drag") ui.BeginInvoke(new Action(Drag));
                 else if (pointer == "click")
                     Js($"handleClick('pat', {Pet.Num(Convert.ToDouble(m["x"]))}, {Pet.Num(Convert.ToDouble(m["y"]))})");
@@ -366,6 +368,8 @@ namespace CrossPet
             Add("戳一下", () => Js("handleClick('poke')"));
             Add("我们的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 这只的角色的
             // 让她先回去：交给主桌宠页面判（她这个客户端开始新的一轮活之前不再出现），页面再发 companionLeave 让她走
+            pet.AddCompanionMenu(menu);
+            Add("Hide this companion", () => pet.HideCompanion(Character));
             Add("让她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
             // 换衣服：这个角色有别的衣服（皮肤）时列出来，原版排第一。衣服按角色记，同一个角色的几只一起换（Pet.Wear）
             if (Store.SkinChoices.TryGetValue(Character, out var skins) && skins.Count > 0)
