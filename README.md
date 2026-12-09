@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-![Claude, GPT, DeepSeek, and Gemini desktop companions](docs/images/cover.webp)
+![CrossPet desktop companions for AI on Windows](docs/images/cover-en.webp)
 
 CrossPet puts animated companions beside the AI apps you use. Pets react to supported apps as they work, wait for your reply, and finish. You can double-click a pet to bring its app to the front.
 

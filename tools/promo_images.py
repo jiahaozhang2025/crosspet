@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """生成宣传图：
     python3 tools/promo_images.py [输出文件夹]      # 默认 ../crosspet-promo
+    python3 tools/promo_images.py --cover-en      # 只生成英文 README 横幅
 - docs/images/cover.webp：README 顶部的横幅（封面立绘 + 标题）
 - <输出文件夹>/xhs-1…6.png：小红书 / 贴吧用的 3:4 竖图
 角色格子和 README 配图同一套画法（tools/readme_images.py 的 render_tiles）。所有宣传图都带原作者署名（立绘是 CC BY-NC-SA 4.0）。
@@ -107,18 +108,32 @@ def cover_art():
 
 
 # ---------- README 横幅 ----------
-def readme_cover():
+def readme_cover(english=False):
+    cover_font = font
+    if english and sys.platform != "darwin":
+        regular, bold = ("segoeui.ttf", "segoeuib.ttf") if sys.platform == "win32" else ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
+
+        def cover_font(size, heavy=False):
+            return ImageFont.truetype(bold if heavy else regular, size)
+
+    subtitle, first, second, platforms = (
+        ("Desktop companions for AI", "See what your AI is doing at a glance.",
+         "Double-click a pet to switch to its app.", "Windows · Open source · Unofficial fan project")
+        if english else
+        ("跨 AI 桌宠", "你切到哪个 AI，她就变成哪个 AI 娘；",
+         "AI 干什么活，她就跟着做什么动作。", "macOS / Windows · 免费开源 · 非官方同人")
+    )
     w, h = 1600, 640
     bg = background(w, h)
     art = rounded(cover_art().resize((520, 520), Image.LANCZOS), 60)
     shadowed(bg, art, (70, 60), r=60)
     d = ImageDraw.Draw(bg)
     x = 660
-    d.text((x, 120), "CrossPet", font=font(110, True), fill=INK)
-    d.text((x + 4, 255), "跨 AI 桌宠", font=font(52, True), fill=(123, 92, 214))
-    d.text((x + 4, 340), "你切到哪个 AI，她就变成哪个 AI 娘；", font=font(34), fill=INK)
-    d.text((x + 4, 390), "AI 干什么活，她就跟着做什么动作。", font=font(34), fill=INK)
-    f = font(28, True)
+    d.text((x, 120), "CrossPet", font=cover_font(110, True), fill=INK)
+    d.text((x + 4, 255), subtitle, font=cover_font(52, True), fill=(123, 92, 214))
+    d.text((x + 4, 340), first, font=cover_font(34), fill=INK)
+    d.text((x + 4, 390), second, font=cover_font(34), fill=INK)
+    f = cover_font(28, True)
     xx = x + 4
     for t in ["Claude", "GPT", "DeepSeek", "Gemini", "GLM"]:
         tw = d.textlength(t, font=f) + 48
@@ -126,9 +141,10 @@ def readme_cover():
         d.rounded_rectangle([xx, 470, xx + tw, 522], 26, fill=(255, 255, 255, 235), outline=color, width=3)
         d.text((xx + tw / 2, 496), t, font=f, fill=color, anchor="mm")
         xx += tw + 14
-    d.text((x + 4, 560), "macOS / Windows · 免费开源 · 非官方同人", font=font(26), fill=MUTED)
-    bg.convert("RGB").save(REPO / "docs/images/cover.webp", quality=90, method=6)
-    print("docs/images/cover.webp")
+    d.text((x + 4, 560), platforms, font=cover_font(26), fill=MUTED)
+    target = Path("docs/images") / ("cover-en.webp" if english else "cover.webp")
+    bg.convert("RGB").save(REPO / target, quality=90, method=6)
+    print(target.as_posix())
 
 
 # ---------- 小红书 / 贴吧 3:4 ----------
@@ -249,4 +265,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--cover-en"]:
+        readme_cover(english=True)
+    else:
+        main()
