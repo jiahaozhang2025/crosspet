@@ -1,25 +1,34 @@
 # CrossPet for Windows
 
-CrossPet puts an animated companion beside the apps you work in. Claude can wait for your reply while GPT keeps working in another window. Each pet follows its own app, and you can click the pet to bring that app to the front.
+**English** · [简体中文](README.zh-CN.md)
 
 ![Claude, GPT, DeepSeek, and Gemini desktop companions](docs/images/cover.webp)
 
-This is the English Windows fork of **lokicorvus/CrossPet**, based on version **1.4.1**. The Windows menus and settings are localized here. Some character dialogue and supporting guides are still in Chinese. [Original project and Chinese README](https://github.com/lokicorvus/crosspet)
+CrossPet puts animated companions beside the AI apps you use. Pets react to supported apps as they work, wait for your reply, and finish. You can double-click a pet to bring its app to the front.
 
-## Working with companions
+This Windows fork tracks the development branch of [lokicorvus/CrossPet](https://github.com/lokicorvus/crosspet). It opens in English by default and includes per-character companion visibility controls and optional VPet-Agent activity.
+
+## Switch languages
+
+Right-click a pet and open **Settings → General → Language**. Choose **English**, **简体中文** (Simplified Chinese), or **繁體中文** (Traditional Chinese). CrossPet remembers your choice.
+
+| English | 简体中文 |
+| --- | --- |
+| ![CrossPet in English with English selected under Display language](docs/images/settings-en.webp) | ![CrossPet in Simplified Chinese with 简体中文 selected under 显示语言](docs/images/settings-zh-cn.webp) |
+
+## Use your companions
 
 | What you want to do | How |
 | --- | --- |
-| Open a pet’s app | Double-click the pet. To use a single click, right-click a pet and choose **Settings → Character → Open app with → Single click**. |
-| Keep several pets visible | Enable multiple pets under **Settings → Character**. Right-click any pet and open **Companions** to show or hide individual characters. A checkmark means the pet is visible. |
-| Dismiss one pet | Right-click a secondary pet and choose **Hide this companion**. To bring it back, select its name under **Companions**. The main pet stays on screen. |
-| Change an outfit | Right-click a secondary pet and choose **Change outfit**. For the main pet, open **Switch character** and choose an outfit listed under its name. Outfit choices depend on the installed character art. |
+| Open a pet’s app | Double-click the pet. Change the gesture under **Settings → Characters → Click her to open the app**. |
+| Keep one pet per AI app | Enable **One pet per AI** under **Settings → Characters**. |
+| Show or hide a character | Right-click any pet and use **Companions**. A checkmark means the character is visible. A secondary pet also has **Hide this companion** in its own menu. |
+| Change an outfit | Open **Settings → Characters**, or right-click a companion and choose **Change Outfit** when it has alternate outfits. |
+| Read VPet-Agent activity | Enable **Use VPet-Agent activity** under **Settings → General → Advanced**. |
 
-When a supported client reports activity, its companion can show that it is thinking, running a tool, waiting for input, or finished. You can drag pets to a screen edge to tuck them away. If you already use VPet-Agent, this fork can also read its local activity feed for Claude and GPT.
+## Build for Windows
 
-## Build the English version
-
-From a full checkout of this branch, use the included packaging script in a Unix-like shell with the .NET 8 SDK, Python 3, and the utilities listed in the script. For example, on macOS with the SDK on your path:
+Use a full checkout with the .NET 8 SDK, Python 3, and a Unix-like shell with `rsync` and the other utilities used by the [packaging script](tools/build-windows.sh).
 
 ```sh
 git clone --branch english-windows --single-branch https://github.com/jiahaozhang2025/crosspet.git
@@ -27,8 +36,8 @@ cd crosspet
 DOTNET="$(command -v dotnet)" sh tools/build-windows.sh
 ```
 
-Extract `build/CrossPet-Windows.zip` on Windows and run `install.cmd`. The archive includes the web interface, character art, and integration tools alongside the executable. CrossPet’s built-in updater installs official upstream releases. To keep this fork’s English interface and companion controls when updating, install a package built from this branch. [Packaging script](tools/build-windows.sh) · [Windows guide in Chinese](docs/windows.md)
+On Windows, extract `build/CrossPet-Windows.zip` and run `install.cmd` inside it. Build and install a fresh package from this branch to update the fork. The in-app updater installs official upstream releases. [Windows guide in Chinese](docs/windows.md)
 
-## Characters, credits, and licenses
+## Credits and licenses
 
-CrossPet is an unofficial fan project created by **lokicorvus** with character designs from the community. The code uses the MIT license. Character artwork, designs, and prompts use CC BY-NC-SA 4.0. The artwork credits identify each character’s original creators. [Code license](LICENSE) · [Artwork license and creator credits](characters/LICENSE.md) · [Custom character guide in Chinese](docs/自定义角色.md)
+CrossPet is an unofficial fan project by **lokicorvus**, with character designs from the community. The code is MIT-licensed. The character artwork, designs, and prompts are licensed under CC BY-NC-SA 4.0. [Code license](LICENSE) · [Artwork license and creator credits](characters/LICENSE.md)

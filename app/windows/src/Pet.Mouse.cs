@@ -60,22 +60,59 @@ namespace CrossPet
             if (!pendingDesktopApps.Add(key)) return;
             try
             {
-                var candidates = DesktopApps.Candidates(character, client, Store.ReadJson(Store.AppMap), HostCharacter);
-                if (Native.FocusDesktopWindow(candidates)) return;
-                var app = await Task.Run(() => DesktopApps.FindInstalled(candidates));
-                if (app != null)
+                var candidates = DesktopApps.Candidates(character, client, Store.ReadJson(Store.AppMap));
+                if (candidates.Count > 0)
                 {
-                    if (!Native.FocusDesktopWindow(candidates)) Process.Start(new ProcessStartInfo(app) { UseShellExecute = true });
-                    return;
+                    var window = Native.FindDesktopWindow(candidates);
+                    string appId = null;
+                    if (window == IntPtr.Zero)
+                    {
+                        appId = await Task.Run(() => FindInstalledDesktopApp(candidates));
+                        window = Native.FindDesktopWindow(candidates);
+                    }
+                    if (window != IntPtr.Zero)
+                    {
+                        if (!Native.FocusDesktopWindow(window)) notify("say('找到了窗口，但没能切到前台')");
+                        return;
+                    }
+                    if (appId != null)
+                    {
+                        Process.Start(new ProcessStartInfo(@"shell:AppsFolder\" + appId) { UseShellExecute = true });
+                        return;
+                    }
                 }
-                notify("say('No matching desktop app found.')");
+                notify("say('没找到对应的桌面应用')");
             }
             catch (Exception e)
             {
                 Store.Log($"Double-click {character}: {e.Message}");
-                notify("say('Could not open the desktop app.')");
+                notify("say('桌面应用没能打开')");
             }
             finally { pendingDesktopApps.Remove(key); }
+        }
+
+        static string FindInstalledDesktopApp(List<string> candidates)
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true));
+            dynamic folder = shell.NameSpace("shell:AppsFolder");
+            string match = null;
+            int best = int.MaxValue;
+            foreach (dynamic item in folder.Items())
+            {
+                try
+                {
+                    string id = item.ExtendedProperty("System.AppUserModel.ID") as string;
+                    int rank = DesktopApps.MatchRank(candidates, (string)item.Name,
+                        item.ExtendedProperty("System.Link.TargetParsingPath") as string,
+                        item.ExtendedProperty("System.Link.Arguments") as string, id);
+                    if (rank >= best) continue;
+                    match = id;
+                    best = rank;
+                    if (best == 0) break;
+                }
+                catch (System.Runtime.InteropServices.COMException) { } // 扫描期间某个快捷方式可能刚被卸载。
+            }
+            return match;
         }
 
         void Drag()

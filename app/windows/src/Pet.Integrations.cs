@@ -35,7 +35,7 @@ namespace CrossPet
         {
             ["claude-hooks"] = "claude", ["claude-mod"] = "claude-mod", ["codex"] = "gpt", ["deepseek"] = "deepseek", ["gemini"] = "gemini",
             ["antigravity"] = "antigravity", ["workbuddy"] = "workbuddy", ["zcode"] = "zcode", ["hermes"] = "hermes",
-            ["qwen"] = "qwen", ["kimi"] = "kimi", ["cursor"] = "cursor", ["grok"] = "grok", ["opencode"] = "opencode", ["trae"] = "trae", ["ccgui"] = "ccgui",
+            ["qwen"] = "qwen", ["qoder"] = "qoder", ["kimi"] = "kimi", ["cursor"] = "cursor", ["grok"] = "grok", ["opencode"] = "opencode", ["trae"] = "trae", ["ccgui"] = "ccgui", ["minimax"] = "minimax",
         };
         static Dictionary<string, object> LastSeen => Store.Settings.TryGetValue("seen", out var v) && v is Dictionary<string, object> d ? d : new Dictionary<string, object>();
         static double? SeenAt(string key) => LastSeen.TryGetValue(key, out var v) ? Convert.ToDouble(v) : (double?)null;
@@ -132,10 +132,12 @@ namespace CrossPet
             ("cursor", "Cursor", "按当前模型换角色，认不出的模型由当前角色来演；新开的对话生效"),
             ("ccgui", "CC GUI", "一次接入所有 CLI；按当前模型换角色；完全退出再打开 CC GUI 生效"),
             ("qwen", "Qwen Code（阿里）", "按当前模型换角色，没有对应角色的模型由当前角色来演；新开的会话生效"),
+            ("qoder", "Qoder（阿里）", "桌面版和命令行都有效；按当前模型换角色，认不出的模型由千问来演；新开的对话生效"),
             ("kimi", "Kimi Code（月之暗面）", "按会话的模型换角色，没有对应角色的模型由当前角色来演；新开的会话生效。Kimi 客户端没有接口"),
             ("grok", "Grok Build（xAI）", "新开的会话生效；新文件夹第一次用要在 Grok 里 /hooks-trust 信任一次"),
             ("opencode", "OpenCode V2", "按当前模型换角色，没有对应角色的模型由当前角色来演"),
-            ("trae", "TRAE（字节）", "默认由豆包来演；还要在 TRAE 设置 → Hooks 里打开「已配置的 Hooks」"),
+            ("minimax", "MiniMax Code", "按当前模型换角色，默认由 MiniMax 来演；新开的对话生效"),
+            ("trae", "TRAE（字节）", "默认由豆包来演；还要在 TRAE 设置 → Hooks 里打开「已配置的 Hooks」，并把「Hooks 命令运行方式」改成不用沙箱（沙箱不让写 %LOCALAPPDATA%\\CrossPet）"),
         };
 
         public Dictionary<string, object> SettingsState()
@@ -146,11 +148,11 @@ namespace CrossPet
                 ["size"] = Scale, ["textSize"] = TextScale, ["textLinked"] = TextLinked, ["showName"] = ShowName, ["showMinis"] = ShowMinis, ["minisFrom"] = MinisFrom, ["eggs"] = EggsEnabled, ["hideFullscreen"] = HideFullscreen, ["aura"] = AuraMode,
                 ["useVPetStatus"] = Store.Flag("useVPetStatus"), ["followApps"] = Store.Flag("followApps"), ["followEvents"] = Store.Flag("followEvents"),
                 ["gptQuota"] = Store.Flag("gptQuota"), ["agyQuota"] = Store.Flag("agyQuota"), ["agyQuotaMode"] = AgyQuotaMode, ["gptQuotaNote"] = codexNote,
-                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
+                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["language"] = Lang.Choice, ["lang"] = Lang.Current, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌宠（设置页「角色」页）：开关、她们什么时候去休息、固定主桌宠、友谊（主桌宠页面最后一次发来的）
-                ["singleClickApp"] = Store.Flag("singleClickApp"), ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["mainPet"] = MainPet, ["friendship"] = friendshipRows ?? new object[0],
+                ["appClick"] = Store.AppClick, ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["mainPet"] = MainPet, ["friendship"] = friendshipRows ?? new object[0],
                 ["hotkeys"] = new[] { new Dictionary<string, object> { ["id"] = "off", ["label"] = "不用快捷键" } }.Concat(HotkeyChoices.Select(h => new Dictionary<string, object> { ["id"] = h.id, ["label"] = h.label })).ToList(), ["aiAutostart"] = AIAutostart, ["character"] = current, ["updating"] = updating,
                 ["characters"] = Characters().Select(c =>
                 {
@@ -205,7 +207,9 @@ namespace CrossPet
                             Store.Settings["textLinked"] = false; Store.SaveSettings(); ApplySizes();
                             break;
                         case "textLinked": Store.Settings["textLinked"] = !(value is bool lb) || lb; Store.SaveSettings(); ApplySizes(); break;
-                        case "singleClickApp": Store.Settings[key] = on; Store.SaveSettings(); break;
+                        case "appClick":
+                            if (value is string ac && (ac == "off" || ac == "double" || ac == "single")) { Store.Settings["appClick"] = ac; Store.SaveSettings(); }
+                            break;
                         case "showMinis": Store.Settings["showMinis"] = on; Store.SaveSettings(); Js($"setShowMinis({(on ? "true" : "false")})"); break;
                         case "agyQuotaMode":
                             if (value is string am && (am == "week" || am == "cg")) { Store.Settings["agyQuotaMode"] = am; Store.SaveSettings(); Js($"setAgyQuotaMode({Q(am)})"); }
@@ -227,6 +231,9 @@ namespace CrossPet
                         case "peakStyle":
                             if (value is string ps && (ps == "bar" || ps == "text" || ps == "off")) { Store.Settings["peakStyle"] = ps; Store.SaveSettings(); Js($"setPeakStyle({Q(ps)})"); }
                             break;
+                        case "language":
+                            if (value is string lg && (lg == "auto" || lg == "zh-Hans" || lg == "zh-Hant" || lg == "en")) { Store.Settings["language"] = lg; Store.SaveSettings(); Js($"setLanguage({Q(Lang.Current)})"); CompanionsJs($"setLanguage({Q(Lang.Current)})"); }
+                            break;
                         case "powerSave": Store.Settings["powerSave"] = on; Store.SaveSettings(); Js($"setPowerSave({(on ? "true" : "false")})"); break;
                         case "noSleep": Store.Settings["noSleep"] = on; Store.SaveSettings(); Js($"setNeverSleep({(on ? "true" : "false")})"); break;
                         case "sitRemind": case "waterRemind": Store.Settings[key] = on; Store.SaveSettings(); Js(BreakRemindersJs); break;
@@ -244,7 +251,7 @@ namespace CrossPet
                             break;
                         case "agyQuota":
                             Store.Settings[key] = on; Store.SaveSettings();
-                            if (on) _ = RefreshGeminiQuota(); else { agyLast = null; QuotaJS("gemini", "setQuota('gemini', null)"); }
+                            if (on) _ = RefreshGeminiQuota(AgyWhy.Now); else { agyLast = null; agyLiveFromCli = false; QuotaJS("gemini", "setQuota('gemini', null)"); }
                             break;
                         case "aiAutostart": SetAIAutostart(on); break;
                         case "dsQuota":
@@ -279,6 +286,9 @@ namespace CrossPet
                         IntegrationTargets.Any(x => x.id == target) && (action == "install" || action == "uninstall"))
                         Integrate(action, target, IntegrationTargets.First(x => x.id == target).label);
                     break;
+                case "feedback":   // 反馈页的 get / collect / send（Pet.Feedback.cs）；和设置状态无关，不用往回推
+                    if (msg.TryGetValue("msg", out var fm) && fm is Dictionary<string, object> fmsg) HandleFeedback(fmsg);
+                    return;
                 case "action":
                     switch (msg.TryGetValue("name", out var an) ? an as string : null)
                     {
@@ -289,8 +299,6 @@ namespace CrossPet
                         case "openData": Open(Store.Data); break;
                         case "openReleases": Open("https://github.com/lokicorvus/crosspet/releases"); break;
                         case "devConsole": OpenDev(); break;
-                        case "feedback": OpenFeedback(); break;
-                        case "characterWindow": OpenCharacterWindow(); break;
                     }
                     break;
             }
@@ -306,7 +314,7 @@ namespace CrossPet
         // ---------------- 接入 AI：用随包 Python 跑和 macOS 共用的 tools/integrate.py ----------------
         void Integrate(string action, string target, string label)
         {
-            if (!File.Exists(Store.Python)) { English.Show("没找到随包的 Python，请用完整的安装包重新安装。", "CrossPet AI 接入"); return; }
+            if (!File.Exists(Store.Python)) { MessageBox.Show("没找到随包的 Python，请用完整的安装包重新安装。", "CrossPet AI 接入"); return; }
             Task.Run(() =>
             {
                 var (output, code) = RunIntegrate($"{action} {target}");
@@ -316,7 +324,7 @@ namespace CrossPet
                     // 没找到 AI 的配置目录时脚本正常退出但什么都没改，不能显示成「已更新」
                     var missing = output.Contains("没找到");
                     var title = code != 0 ? "没有完成" : missing ? "没有接入：没找到这个 AI 的配置" : action == "install" ? "已接入" : "已撤销";
-                    English.Show($"{label}：{title}\n\n{output.Trim()}", "CrossPet AI 接入", MessageBoxButton.OK,
+                    MessageBox.Show($"{label}：{title}\n\n{output.Trim()}", "CrossPet AI 接入", MessageBoxButton.OK,
                         code != 0 ? MessageBoxImage.Error : missing ? MessageBoxImage.Warning : MessageBoxImage.Information);
                     RefreshIntegrated();
                 });

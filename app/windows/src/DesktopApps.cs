@@ -2,71 +2,48 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 
 namespace CrossPet
 {
     static class DesktopApps
     {
-        internal static List<string> Candidates(string character, string client, Dictionary<string, object> map, Func<string, string> hostCharacter)
+        // 有客户端归属时按客户端找；没有归属（例如手动集合）才用角色的桌面程序。
+        public static List<string> Candidates(string character, string client, Dictionary<string, object> map)
         {
-            var entries = (map ?? new Dictionary<string, object>())
-                .Where(p => p.Value is string value && !string.IsNullOrWhiteSpace(value)
-                    && p.Key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && p.Key.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
-                .Select(p => new { Exe = p.Key.ToLowerInvariant(), Host = (string)p.Value })
-                .OrderByDescending(p => p.Exe == "chatgpt.exe").ToList();
-
-            // A model running in Cursor belongs to Cursor even when its own desktop app is also open.
-            if (client == "claude-cli") client = "claude-desktop";
-            var bound = entries.Where(p => RunningClient.Of(p.Exe, p.Host, true) == client).Select(p => p.Exe).ToList();
-            if (bound.Count > 0) return bound;
-
-            // Some integrations have a desktop app with the same name and no entry in windows-apps.json.
-            bool CanTryName(string id)
+            var matches = new List<string>();
+            if (map == null || string.IsNullOrEmpty(character) || client == "claude-cli") return matches;
+            foreach (var entry in map)
             {
-                return !string.IsNullOrWhiteSpace(id) && id.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_')
-                    && (map == null || !map.Keys.Contains(id + ".exe", StringComparer.OrdinalIgnoreCase));
+                if (!(entry.Value is string host) || string.IsNullOrWhiteSpace(host)) continue;
+                var exe = entry.Key.ToLowerInvariant();
+                if (!exe.EndsWith(".exe", StringComparison.Ordinal) || exe.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
+                if (string.IsNullOrEmpty(client) ? host == character : RunningClient.Of(exe, host, true) == client)
+                    matches.Add(exe);
             }
-            if (client != character && CanTryName(client)) return new List<string> { client.ToLowerInvariant() + ".exe" };
-            var result = entries.Where(p => p.Host == character).Select(p => p.Exe).ToList();
-            if (CanTryName(character)) result.Add(character.ToLowerInvariant() + ".exe");
-            result.AddRange(entries.Where(p => p.Host != character && hostCharacter(p.Host) == character).Select(p => p.Exe));
-            return result.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // Codex 和新版 ChatGPT 共用客户端标识，优先选新版桌面窗口。
+            return matches.Distinct().OrderByDescending(exe => exe == "chatgpt.exe").ToList();
         }
 
-        internal static string FindInstalled(List<string> candidates)
+        internal static int MatchRank(List<string> candidates, string label, string target, string arguments, string appId)
         {
-            // AppsFolder covers both Store apps and ordinary Start menu shortcuts.
-            // Match whole names and launch the registered entry so Windows handles installation paths and updates.
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true));
-            dynamic folder = shell.NameSpace("shell:AppsFolder");
-            string match = null;
-            int best = int.MaxValue;
-            foreach (dynamic item in folder.Items())
+            if (string.IsNullOrWhiteSpace(appId)) return int.MaxValue;
+            int rank;
+            if (string.IsNullOrEmpty(target))
             {
-                try
-                {
-                    string label = item.Name;
-                    int rank = candidates.IndexOf((label ?? "").ToLowerInvariant() + ".exe");
-                    int score = rank < 0 ? int.MaxValue : rank * 2;
-                    if (score != 0)
-                    {
-                        string target = item.ExtendedProperty("System.Link.TargetParsingPath") as string;
-                        int exeRank = string.IsNullOrEmpty(target) || target.IndexOfAny(Path.GetInvalidPathChars()) >= 0
-                            ? -1 : candidates.IndexOf(Path.GetFileName(target).ToLowerInvariant());
-                        if (exeRank >= 0 && string.IsNullOrEmpty(item.ExtendedProperty("System.Link.Arguments") as string))
-                            score = Math.Min(score, exeRank * 2 + 1);
-                    }
-                    if (score >= best) continue;
-                    string path = item.Path;
-                    if (string.IsNullOrEmpty(path)) continue;
-                    match = Path.IsPathRooted(path) ? path : @"shell:AppsFolder\" + path;
-                    best = score;
-                    if (best == 0) break;
-                }
-                catch (COMException) { } // An uninstalled or inaccessible shortcut may remain in the list.
+                // 打包应用的快捷方式通常没有 exe 路径。
+                rank = candidates.IndexOf((label ?? "").ToLowerInvariant() + ".exe");
             }
-            return match;
+            else
+            {
+                if (target.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return int.MaxValue;
+                var exe = Path.GetFileName(target).ToLowerInvariant();
+                rank = candidates.IndexOf(exe);
+                // 同一 exe 的配置文件、网页应用等快捷方式也会出现在列表里。
+                if (!string.IsNullOrEmpty(arguments)
+                    && !string.Equals(appId, Path.GetFileNameWithoutExtension(exe), StringComparison.OrdinalIgnoreCase))
+                    return int.MaxValue;
+            }
+            return rank < 0 ? int.MaxValue : rank;
         }
     }
 }

@@ -6,6 +6,14 @@ import WebKit
 extension App {
     // MARK: 状态与额度
 
+    static func isAntigravityState(_ state: [String: Any]?) -> Bool {
+        guard let state else { return false }
+        if let cl = state["client"] as? String, !cl.isEmpty { return cl == "antigravity" }
+        if let host = state["host"] as? String, !host.isEmpty, host != "gemini" { return false }
+        let ev = state["event"] as? String ?? ""
+        return ev == "Stop" || ev == "PreInvocation" || ev == "PostToolUse"
+    }
+
     /// 读 /tmp/crosspet/<id>-state.json 和 <id>-quota.json，有变化就交给画面。
     func pollStates() {
         guard ready else { return }
@@ -50,6 +58,15 @@ extension App {
                         codexBusyAt = nil
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.refreshCodexQuota(.turnEnd) }
                     } else { codexBusyAt = stamp }   // 在干活：定时查额度改成 1 分钟一次（codexTickDue）
+                } else if kind == "state", id == "gemini", Self.isAntigravityState(parsed) {
+                    // Antigravity 回完一轮：也马上查一次。子代理会连着结束好几个，只查最后一次
+                    if parsed?["event"] as? String == "Stop" {
+                        agyBusyAt = nil
+                        agyTurnEnd?.cancel()
+                        let ask = DispatchWorkItem { [weak self] in self?.refreshAntigravityQuota(.turnEnd) }
+                        agyTurnEnd = ask
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: ask)
+                    } else { agyBusyAt = stamp }
                 }
             }
         }
@@ -61,7 +78,7 @@ extension App {
         companions.values.forEach { $0.updateDock() }
         // 多模型宿主（DeepSeek Harness、WorkBuddy、ZCode、OpenCode，以及接了别家接口的 Claude Code、Codex）正在前台、
         // 里面换了模型：马上换成那个模型的角色
-        for host in ["deepseek", "workbuddy", "zcode", "claude", "gpt", "qwen", "kimi", "cursor", "opencode", "trae", "ccgui"] {
+        for host in ["deepseek", "workbuddy", "zcode", "claude", "gpt", "qwen", "qoder", "kimi", "cursor", "opencode", "trae", "ccgui", "minimax"] {
             let url = stateDir.appendingPathComponent("\(host)-host.json")
             guard let stamp = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
                   stamp != stamps["\(host)-host"] else { continue }

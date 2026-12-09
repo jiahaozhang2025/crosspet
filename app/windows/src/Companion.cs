@@ -251,7 +251,7 @@ namespace CrossPet
             Client = newClient; Quota = newQuota; Label = newLabel;
             if (!ready) return;
             if (roleChanged) Js($"setRole('companion', {RoleInfoJson})");   // 页面按新的 label 改小字
-            if (characterChanged) Js($"setCharacter({Pet.Q(Character)})");   // 噗一下换成她、说登场招呼
+            if (characterChanged) Js($"setCharacter({Pet.Q(Character)}, true)");   // 噗一下换成她。只有和主桌宠对调才会走到这里：她是被换下来的，不是新来的，不说登场招呼
             if (clientChanged) pet.FeedCompanion(this);
             else if (quotaChanged)
             {
@@ -360,28 +360,28 @@ namespace CrossPet
             var menu = new Forms.ContextMenuStrip();
             void Add(string text, Action click)
             {
-                var i = new Forms.ToolStripMenuItem(English.Text(text));
+                var i = new Forms.ToolStripMenuItem(text);
                 i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
                 menu.Items.Add(i);
             }
             Add("摸摸头", () => Js("handleClick('pat')"));
             Add("戳一下", () => Js("handleClick('poke')"));
             Add("我们的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 这只的角色的
-            // 让她先回去：交给主桌宠页面判（她这个客户端开始新的一轮活之前不再出现），页面再发 companionLeave 让她走
             pet.AddCompanionMenu(menu);
-            Add("Hide this companion", () => pet.HideCompanion(Character));
+            Add("隐藏这只桌宠", () => pet.HideCompanion(Character));
+            // 让她先回去：交给主桌宠页面判（她这个客户端开始新的一轮活之前不再出现），页面再发 companionLeave 让她走
             Add("让她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
             // 换衣服：这个角色有别的衣服（皮肤）时列出来，原版排第一。衣服按角色记，同一个角色的几只一起换（Pet.Wear）
             if (Store.SkinChoices.TryGetValue(Character, out var skins) && skins.Count > 0)
             {
                 var ch = Character;
                 var worn = Store.Skins != null && Store.Skins.TryGetValue(ch, out var w) ? w as string ?? "" : "";
-                var outfit = new Forms.ToolStripMenuItem(English.Text("换衣服"));
+                var outfit = new Forms.ToolStripMenuItem("换衣服");
                 var baseName = Store.BaseOutfit.TryGetValue(ch, out var bo) && bo != null ? bo : "原版";
                 foreach (var (sid, sname) in new[] { ("", baseName) }.Concat(skins))
                 {
                     var k = sid;
-                    var i = new Forms.ToolStripMenuItem(English.Text(sname)) { Checked = worn == k };
+                    var i = new Forms.ToolStripMenuItem(sname) { Checked = worn == k };
                     i.Click += (_, __) => { try { pet.Wear(ch, k); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
                     outfit.DropDownItems.Add(i);
                 }
@@ -389,6 +389,7 @@ namespace CrossPet
             }
             menu.Items.Add(new Forms.ToolStripSeparator());
             Add("设置…", () => pet.OpenSettingsFromCompanion());
+            Lang.Menu(menu.Items);
             // 和主桌宠一样：窗口从不拿焦点，菜单收不到「失去焦点」，鼠标在菜单外面按下就自己关
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             watch.Tick += (_, ___) => { if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position)) menu.Close(); };
@@ -454,6 +455,23 @@ namespace CrossPet
 
         /// <summary>重新放到最顶层（主桌宠 Raise 时一起）</summary>
         public void Raise() { if (!closed && !concealedShown && Host.Topmost && hwnd != IntPtr.Zero) Native.BringToTop(hwnd); }
+
+        /// <summary>主桌宠每次轮询叫一次：该置顶却被清掉了真实置顶位就补回来（见 ZOrderRule.Reraise）</summary>
+        public void KeepTopmost()
+        {
+            if (closed || hwnd == IntPtr.Zero) return;
+            if (ZOrderRule.Reraise(Host.Topmost, concealedShown, Native.IsTopmost(hwnd)))
+            {
+                var owners = Pet.ReraiseLogDue($"额外那只（{Id}）") ? Native.DescribeOwners(hwnd) : null;   // 补之前的样子
+                var result = Host.RestoreTopmost();
+                Pet.LogReraise($"额外那只（{Id}）", detail: $"{result}；{owners}");
+            }
+            else if (ZOrderRule.Lower(Host.Topmost, concealedShown, Native.IsTopmost(hwnd)))
+            {
+                Native.DropFromTop(hwnd);
+                Pet.LogReraise($"额外那只（{Id}）", lower: true);
+            }
+        }
 
         /// <summary>全屏隐藏、快捷键隐藏、显示层级跟着主桌宠（Pet.SyncCompanionWindows 调）：藏起来用「隐身」（不透明度 0、鼠标穿透、取消置顶），
         /// 和主桌宠的 SetConcealed 一样不 Hide / Show</summary>
